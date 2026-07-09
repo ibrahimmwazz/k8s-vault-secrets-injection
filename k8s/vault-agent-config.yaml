@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vault-agent-config
+  namespace: default
+data:
+  vault-agent-config.hcl: |
+    # Vault Agent configuration to handle auto-authentication and secret retrieval
+    pid_file = "/home/vault/pidfile"
+
+    auto_auth {
+      method "kubernetes" {
+        mount_path = "auth/kubernetes"
+        config = {
+          role = "web-app-role"
+        }
+      }
+      
+      sink "file" {
+        config = {
+          path = "/home/vault/.token"
+        }
+      }
+    }
+
+    # Template to render the secret into a file that the application can read
+    template {
+      destination = "/vault/secrets/database-config.txt"
+      contents = <<EOT
+      {{- with secret "database/creds/web-app-role" -}}
+      DB_USERNAME="{{ .Data.username }}"
+      DB_PASSWORD="{{ .Data.password }}"
+      {{- end -}}
+      EOT
+    }
